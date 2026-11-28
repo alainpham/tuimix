@@ -3,7 +3,7 @@
 tuimix is a Linux command-line TUI audio mixer fully written in C for extra low latency. It mixes existing
 PipeWire sources like mics or desktop audio into a stereo virtual microphone to broadcast yourself with music and voice. It brings an opiniated processing chain with ducking of desktop audio when mics are active, limiter of desktop audio to −16 dBFS, high pass filter to reduce hum of low quality mics.
 
-Just use AI to customize and patch it to your liking. It's a single .c file
+Just use AI to customize and patch it to your liking. It's a single .c file.
 
 ![tuimix in action](tuimix-demo.gif)
 
@@ -11,12 +11,14 @@ Just use AI to customize and patch it to your liking. It's a single .c file
 
 ```mermaid
 flowchart TD
-    Mic1["mic01-processed"] --> Mic1HPF["Optional 200 Hz high-pass"] --> Mic1Gain
-    Mic2["mic02-processed"] --> Mic2HPF["Optional 200 Hz high-pass"] --> Mic2Gain
+    Mic1["mic01-processed"]
+    Mic2["mic02-processed"]
     Desktop["Desktop audio"] --> Monitor["from-desktop.monitor"]
     Monitor --> DesktopGain
 
     subgraph tuimix
+        Mic1HPF["Optional 200 Hz high-pass"] --> Mic1Gain
+        Mic2HPF["Optional 200 Hz high-pass"] --> Mic2Gain
         Mic1Gain["Mic 1 gain"] --> Mix["Stereo mix"]
         Mic2Gain["Mic 2 gain"] --> Mix
         Mic1Gain --> Detector["Speech detector"]
@@ -29,6 +31,8 @@ flowchart TD
         Mix --> Limiter["Stereo-linked limiter<br/>−1 dBFS ceiling"]
     end
 
+    Mic1 --> Mic1HPF
+    Mic2 --> Mic2HPF
     Limiter -->|"Stereo FL / FR"| Output["to-caller virtual microphone"]
     Output --> App["Calling or recording app"]
     Monitor -->|"Original playback"| Playback["Headphones / speakers"]
