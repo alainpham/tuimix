@@ -57,7 +57,7 @@ static const char *const output_names[] = { "output_FL", "output_FR" };
 static const char *const music_port_names[] = { "music_FL", "music_FR" };
 static const char music_input_prefix[] = "music:";
 static const char monitor_suffix[] = ".monitor";
-static const char mixer_node_name[] = "livemix-mixer";
+static const char mixer_node_name[] = "tuimix-mixer";
 static const char *const meter_channels[] = { "L", "R" };
 static const char fade_shortcuts[] = "azertyuio";
 static const char gain_shortcuts[] = "qwsxdcfvgbhnj,k;l:";
@@ -269,7 +269,7 @@ static void mixer_notice(struct mixer *mixer, const char *format, ...)
     if (mixer->meters.open)
         vsnprintf(mixer->meters.notice, sizeof(mixer->meters.notice), format, args);
     else {
-        fputs("livemix: ", stderr);
+        fputs("tuimix: ", stderr);
         vfprintf(stderr, format, args);
         fputc('\n', stderr);
     }
@@ -279,7 +279,7 @@ static void mixer_notice(struct mixer *mixer, const char *format, ...)
 static void stop(struct mixer *mixer, const char *message)
 {
     close_meter_screen(mixer);
-    fprintf(stderr, "livemix: %s\n", message);
+    fprintf(stderr, "tuimix: %s\n", message);
     mixer->status = EXIT_FAILURE;
     finish_mixer(mixer);
 }
@@ -951,7 +951,7 @@ static int music_channel(const struct mixer *mixer, uint32_t source, uint32_t de
         const struct input *input = &mixer->inputs[i];
         const struct graph_object *port = find_object(&mixer->ports, input->routes[LEFT].from);
         if (port && port_node(port) == destination)
-            return -1;  /* Feeding a monitored sink would feed back into LiveMix. */
+            return -1;  /* Feeding a monitored sink would feed back into tuimix. */
         if (!input->is_music)
             continue;
         for (size_t ch = 0; ch < CHANNELS; ch++) {
@@ -1123,7 +1123,7 @@ static void reconcile(void *data, uint64_t count)
     for (size_t ch = 0; ch < CHANNELS; ch++)
         music_ports[ch] = find_port(mixer, own_node, "out", PW_KEY_PORT_NAME, music_port_names[ch]);
     if (output_ready && !mixer->published) {
-        fprintf(stderr, "livemix: virtual microphone %s\n", mixer->name);
+        fprintf(stderr, "tuimix: virtual microphone %s\n", mixer->name);
         mixer->published = true;
     }
     for (size_t i = 0; i < mixer->n_inputs; i++) {
@@ -1138,7 +1138,7 @@ static void reconcile(void *data, uint64_t count)
         bool found = from[LEFT] != SPA_ID_INVALID;
         if (!input->reported || input->found != found) {
             if (!mixer->meters.open)
-                fprintf(stderr, "livemix: %s %s\n", found ? "found" : "waiting for",
+                fprintf(stderr, "tuimix: %s %s\n", found ? "found" : "waiting for",
                         input->name);
             input->reported = true;
             input->found = found;
@@ -1317,7 +1317,7 @@ static int setup_filter(struct mixer *mixer)
     if (!props)
         return -ENOMEM;
 
-    mixer->filter = pw_filter_new(mixer->core, "livemix", props);
+    mixer->filter = pw_filter_new(mixer->core, "tuimix", props);
     if (!mixer->filter)
         return -errno;
     pw_filter_add_listener(mixer->filter, &mixer->filter_listener, &filter_events, mixer);
@@ -1388,7 +1388,7 @@ static int setup_output(struct mixer *mixer)
             continue;
 
         if (existing) {
-            fprintf(stderr, "livemix: multiple PipeWire nodes are named '%s'\n", name);
+            fprintf(stderr, "tuimix: multiple PipeWire nodes are named '%s'\n", name);
             return -EEXIST;
         }
         existing = node;
@@ -1397,12 +1397,12 @@ static int setup_output(struct mixer *mixer)
         if (!spa_streq(property(existing, PW_KEY_MEDIA_CLASS), "Audio/Source/Virtual") ||
             find_port(mixer, existing->id, "in", PW_KEY_AUDIO_CHANNEL, "FL") == SPA_ID_INVALID ||
             find_port(mixer, existing->id, "in", PW_KEY_AUDIO_CHANNEL, "FR") == SPA_ID_INVALID) {
-            fprintf(stderr, "livemix: '%s' already exists and has no compatible stereo input\n",
+            fprintf(stderr, "tuimix: '%s' already exists and has no compatible stereo input\n",
                     name);
             return -EEXIST;
         }
         mixer->output_node = existing->id;
-        fprintf(stderr, "livemix: using existing virtual microphone %s\n", name);
+        fprintf(stderr, "tuimix: using existing virtual microphone %s\n", name);
         return 0;
     }
 
@@ -1448,7 +1448,7 @@ static void core_done(void *data, uint32_t id, int seq)
     spa_list_for_each(node, &mixer->nodes, entry) {
         if (spa_streq(property(node, PW_KEY_NODE_NAME), mixer_node_name) &&
             spa_streq(property(node, PW_KEY_MEDIA_CLASS), "Filter/Audio")) {
-            stop(mixer, "another LiveMix instance is already running");
+            stop(mixer, "another tuimix instance is already running");
             return;
         }
     }
@@ -1934,7 +1934,7 @@ static void draw_meters(void *data, uint64_t expirations)
             level_width += layout.name_width;
         }
         layout.bar_width = SPA_MIN((columns - level_width) / 2, 40U);
-        fputs("\033[1mLiveMix  /  ", out);
+        fputs("\033[1mtuimix  /  ", out);
         meter_text(out, mixer->name, columns - 13, false);
         fprintf(out, "\033[0m\nStereo dBFS / HPF 200 Hz %s%s\n\n",
                 controls & MIC_HIGH_PASS_ENABLED ? "on" : "off",
@@ -2148,7 +2148,7 @@ static void destroy_mixer(struct mixer *mixer)
 
 static void usage(FILE *out)
 {
-    fputs("Usage: livemix [-o NAME] [--mic-high-pass] [SOURCE[=GAIN] ...]\n"
+    fputs("Usage: tuimix [-o NAME] [--mic-high-pass] [SOURCE[=GAIN] ...]\n"
           "Mix PipeWire sources into a stereo virtual microphone.\n"
           "Defaults: -o to-caller mic01-processed mic02-processed from-desktop.monitor\n"
           "GAIN is a non-negative linear multiplier or a dB value (e.g. +12dB).\n"
@@ -2215,7 +2215,7 @@ static int lock_instance(void)
     int dir = open(runtime_dir, O_RDONLY | O_DIRECTORY | O_CLOEXEC);
     if (dir < 0)
         return -errno;
-    int lock = openat(dir, "livemix.lock", O_RDWR | O_CREAT | O_CLOEXEC | O_NOFOLLOW, 0600);
+    int lock = openat(dir, "tuimix.lock", O_RDWR | O_CREAT | O_CLOEXEC | O_NOFOLLOW, 0600);
     int open_error = errno;
     close(dir);
     if (lock < 0)
@@ -2257,7 +2257,7 @@ int main(int argc, char *argv[])
         }
     }
     if (mixer.name[0] == '\0') {
-        fprintf(stderr, "livemix: output name cannot be empty\n");
+        fprintf(stderr, "tuimix: output name cannot be empty\n");
         return EXIT_FAILURE;
     }
 
@@ -2266,14 +2266,14 @@ int main(int argc, char *argv[])
     mixer.n_inputs = optind == argc ? SPA_N_ELEMENTS(defaults) : (size_t)(argc - optind);
     mixer.inputs = calloc(mixer.n_inputs, sizeof(*mixer.inputs));
     if (!mixer.inputs) {
-        perror("livemix");
+        perror("tuimix");
         return EXIT_FAILURE;
     }
 
     for (size_t i = 0; i < mixer.n_inputs; i++) {
         int result = parse_input(&mixer.inputs[i], args[i], mixer.name);
         if (result < 0) {
-            fprintf(stderr, "livemix: input '%s': %s\n", args[i], spa_strerror(result));
+            fprintf(stderr, "tuimix: input '%s': %s\n", args[i], spa_strerror(result));
             mixer.status = EXIT_FAILURE;
             goto done;
         }
@@ -2283,9 +2283,9 @@ int main(int argc, char *argv[])
     int lock = lock_instance();
     if (lock < 0) {
         if (lock == -EWOULDBLOCK)
-            fprintf(stderr, "livemix: another LiveMix instance is already running\n");
+            fprintf(stderr, "tuimix: another tuimix instance is already running\n");
         else
-            fprintf(stderr, "livemix: could not acquire instance lock: %s\n", spa_strerror(lock));
+            fprintf(stderr, "tuimix: could not acquire instance lock: %s\n", spa_strerror(lock));
         mixer.status = EXIT_FAILURE;
         goto done;
     }
@@ -2298,7 +2298,7 @@ int main(int argc, char *argv[])
     int result = run_mixer(&mixer);
     close_meter_screen(&mixer);
     if (result < 0) {
-        fprintf(stderr, "livemix: could not run PipeWire mixer: %s\n", spa_strerror(result));
+        fprintf(stderr, "tuimix: could not run PipeWire mixer: %s\n", spa_strerror(result));
         mixer.status = EXIT_FAILURE;
     }
     destroy_mixer(&mixer);

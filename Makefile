@@ -7,22 +7,22 @@ APPDIR ?= $(PREFIX)/share/applications
 INSTALL ?= install
 
 .PHONY: all install uninstall clean
-all: livemix
+all: tuimix
 
-livemix: livemix.c Makefile
+tuimix: tuimix.c Makefile
 	$(PKG_CONFIG) --exists libpipewire-0.3
 	$(CC) $(CPPFLAGS) $(CFLAGS) -std=gnu11 -Wall -Wextra \
 		$$($(PKG_CONFIG) --cflags libpipewire-0.3) $(LDFLAGS) -o $@ $< \
 		$$($(PKG_CONFIG) --libs libpipewire-0.3) -lm $(LDLIBS)
 
-install: livemix livemix.desktop
-	$(INSTALL) -D -m 755 livemix "$(DESTDIR)$(BINDIR)/livemix"
+install: tuimix tuimix.desktop
+	$(INSTALL) -D -m 755 tuimix "$(DESTDIR)$(BINDIR)/tuimix"
 	mkdir -p "$(DESTDIR)$(APPDIR)"
-	sed 's|^Exec=livemix$$|Exec="$(BINDIR)/livemix"|' livemix.desktop \
-		> "$(DESTDIR)$(APPDIR)/livemix.desktop"
+	sed 's|^Exec=tuimix$$|Exec="$(BINDIR)/tuimix"|' tuimix.desktop \
+		> "$(DESTDIR)$(APPDIR)/tuimix.desktop"
 
 uninstall:
-	$(RM) -- "$(DESTDIR)$(BINDIR)/livemix" "$(DESTDIR)$(APPDIR)/livemix.desktop"
+	$(RM) -- "$(DESTDIR)$(BINDIR)/tuimix" "$(DESTDIR)$(APPDIR)/tuimix.desktop"
 
 clean:
-	$(RM) livemix
+	$(RM) tuimix
