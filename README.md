@@ -1,9 +1,42 @@
-# tuimix
+# tuimix - Broadcast yourself with pipewire on linux
 
-tuimix is a Linux command-line TUI audio mixer fully written in C. It mixes existing
+tuimix is a Linux command-line TUI audio mixer fully written in C for extra low latency. It mixes existing
 PipeWire sources like mics or desktop audio into a stereo virtual microphone to broadcast yourself with music and voice. It brings an opiniated processing chain with ducking of desktop audio when mics are active, limiter of desktop audio to −16 dBFS, high pass filter to reduce hum of low quality mics.
 
+Just use AI to customize and patch it to your liking. It's a single .c file
+
 ![tuimix in action](tuimix-demo.gif)
+
+## Audio signal flow
+
+```mermaid
+flowchart TD
+    Mic1["mic01-processed"] --> Mic1HPF["Optional 200 Hz high-pass"] --> Mic1Gain
+    Mic2["mic02-processed"] --> Mic2HPF["Optional 200 Hz high-pass"] --> Mic2Gain
+    Desktop["Desktop audio"] --> Monitor["from-desktop.monitor"]
+    Monitor --> DesktopGain
+
+    subgraph tuimix
+        Mic1Gain["Mic 1 gain"] --> Mix["Stereo mix"]
+        Mic2Gain["Mic 2 gain"] --> Mix
+        Mic1Gain --> Detector["Speech detector"]
+        Mic2Gain --> Detector
+        DesktopGain["Desktop gain"] --> MonitorLimiter["Monitor limiter<br/>−16 dBFS ceiling"]
+        MonitorLimiter --> Duck["Desktop ducking<br/>up to −16 dB"]
+        Detector -. Gain control .-> Duck
+        Duck --> Mix
+        Duck --> MusicPorts["music_FL / music_FR"]
+        Mix --> Limiter["Stereo-linked limiter<br/>−1 dBFS ceiling"]
+    end
+
+    Limiter -->|"Stereo FL / FR"| Output["to-caller virtual microphone"]
+    Output --> App["Calling or recording app"]
+    Monitor -->|"Original playback"| Playback["Headphones / speakers"]
+    MusicPorts -->|"Processed playback (Space)"| Playback
+```
+
+Solid arrows carry audio. The dashed arrow shows how the shared speech
+detector controls desktop gain when either microphone is active.
 
 ## Build and run
 
@@ -59,12 +92,13 @@ alternative output name.
 
 ## Live level meters
 
-Run `./tuimix` in a terminal to see stereo peak levels in dBFS for each input
-and the virtual microphone output. The meters refresh every 125 ms. Each
+Run `./tuimix` in a terminal to see one peak level in dBFS for each input
+and the virtual microphone output. Each meter averages the left and right
+peak amplitudes before converting to dBFS. The meters refresh every 125 ms. Each
 input shows its gain in dB, including any live adjustment, and its current volume
 as a percentage. Volume updates during fades, from 0% (muted) to 100%.
 The input peak meters reflect both settings. The `3s` value shows the highest
-peak in dBFS across either channel over the last three seconds.
+averaged reading over the last three seconds.
 The desktop input meter shows its level before monitor limiting and ducking.
 The **Desktop limiter** readout shows its current gain reduction in dB.
 The **Desktop ducking** readout shows the separate ducking reduction and
@@ -97,37 +131,6 @@ beneath the output meter when the terminal has enough rows.
 
 tuimix keeps its text logs when standard error is redirected or the terminal
 type is `dumb`.
-
-## Audio signal flow
-
-```mermaid
-flowchart TD
-    Mic1["mic01-processed"] --> Mic1HPF["Optional 200 Hz high-pass"] --> Mic1Gain
-    Mic2["mic02-processed"] --> Mic2HPF["Optional 200 Hz high-pass"] --> Mic2Gain
-    Desktop["Desktop audio"] --> Monitor["from-desktop.monitor"]
-    Monitor --> DesktopGain
-
-    subgraph tuimix
-        Mic1Gain["Mic 1 gain"] --> Mix["Stereo mix"]
-        Mic2Gain["Mic 2 gain"] --> Mix
-        Mic1Gain --> Detector["Speech detector"]
-        Mic2Gain --> Detector
-        DesktopGain["Desktop gain"] --> MonitorLimiter["Monitor limiter<br/>−16 dBFS ceiling"]
-        MonitorLimiter --> Duck["Desktop ducking<br/>up to −16 dB"]
-        Detector -. Gain control .-> Duck
-        Duck --> Mix
-        Duck --> MusicPorts["music_FL / music_FR"]
-        Mix --> Limiter["Stereo-linked limiter<br/>−1 dBFS ceiling"]
-    end
-
-    Limiter -->|"Stereo FL / FR"| Output["to-caller virtual microphone"]
-    Output --> App["Calling or recording app"]
-    Monitor -->|"Original playback"| Playback["Headphones / speakers"]
-    MusicPorts -->|"Processed playback (Space)"| Playback
-```
-
-Solid arrows carry audio. The dashed arrow shows how the shared speech
-detector controls desktop gain when either microphone is active.
 
 ## Choose sources and levels
 

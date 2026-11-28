@@ -58,7 +58,6 @@ static const char *const music_port_names[] = { "music_FL", "music_FR" };
 static const char music_input_prefix[] = "music:";
 static const char monitor_suffix[] = ".monitor";
 static const char mixer_node_name[] = "tuimix-mixer";
-static const char *const meter_channels[] = { "L", "R" };
 static const char fade_shortcuts[] = "azertyuio";
 static const char gain_shortcuts[] = "qwsxdcfvgbhnj,k;l:";
 
@@ -67,7 +66,7 @@ struct mixer;
 struct peak_meter {
     float block_peak[CHANNELS];
     atomic_uint peak[CHANNELS];
-    unsigned latest[CHANNELS];
+    unsigned latest;
 };
 
 struct spectrum_frame {
@@ -1629,10 +1628,10 @@ static double meter_dbfs(unsigned peak)
     return peak ? 20.0 * log10((double)peak / METER_SCALE) : -INFINITY;
 }
 
-static void meter_channel(FILE *out, size_t ch, unsigned peak, unsigned width)
+static void meter_level(FILE *out, unsigned peak, unsigned width)
 {
     double db = meter_dbfs(peak);
-    fprintf(out, "  %s %+5.1f ", meter_channels[ch], db);
+    fprintf(out, "  %+5.1f ", db);
 
     unsigned fill = (unsigned)(SPA_CLAMP((db + 60.0) / 60.0, 0.0, 1.0) * width + 0.5);
     if (fill)
@@ -1645,7 +1644,12 @@ static void meter_channel(FILE *out, size_t ch, unsigned peak, unsigned width)
         fputc('-', out);
 }
 
-enum { METER_LEVEL_WIDTH = 20, METER_SETTINGS_WIDTH = 16, METER_HISTORY_WIDTH = 10 };
+enum {
+    METER_LEVEL_WIDTH = 8,
+    METER_SETTINGS_WIDTH = 16,
+    METER_HISTORY_WIDTH = 10,
+    METER_MIN_BAR_WIDTH = 12,
+};
 
 struct meter_layout {
     unsigned name_width;
@@ -1653,7 +1657,7 @@ struct meter_layout {
     bool compact;
 };
 
-static void meter_row(FILE *out, const char *name, struct peak_meter *meter, unsigned shortcut,
+static void meter_row(FILE *out, const char *name, const struct peak_meter *meter, unsigned shortcut,
                       const char *status, const char *marker, int percentage, double gain,
                       const unsigned *history, const struct meter_layout *layout)
 {
@@ -1686,11 +1690,10 @@ static void meter_row(FILE *out, const char *name, struct peak_meter *meter, uns
     if (layout->compact)
         fputc('\n', out);
     if (status) {
-        unsigned width = METER_LEVEL_WIDTH + CHANNELS * layout->bar_width - 2;
-        fprintf(out, "  %-*s", (int)width, status);
+        fputs("  ", out);
+        meter_text(out, status, METER_LEVEL_WIDTH + layout->bar_width - 2, true);
     } else {
-        for (size_t ch = 0; ch < CHANNELS; ch++)
-            meter_channel(out, ch, meter->latest[ch], layout->bar_width);
+        meter_level(out, meter->latest, layout->bar_width);
     }
     if (history) {
         unsigned recent_peak = 0;
@@ -1703,9 +1706,10 @@ static void meter_row(FILE *out, const char *name, struct peak_meter *meter, uns
 
 static void collect_peaks(struct peak_meter *meter)
 {
-    for (size_t ch = 0; ch < CHANNELS; ch++)
-        meter->latest[ch] = atomic_exchange_explicit(&meter->peak[ch], 0,
-                                                     memory_order_relaxed);
+    unsigned left = atomic_exchange_explicit(&meter->peak[LEFT], 0, memory_order_relaxed);
+    unsigned right = atomic_exchange_explicit(&meter->peak[RIGHT], 0, memory_order_relaxed);
+    /* Average peak amplitudes before converting the result to dBFS. */
+    meter->latest = (left + right + 1) / 2;
 }
 
 static void collect_meter_history(struct mixer *mixer, uint64_t expirations)
@@ -1720,7 +1724,7 @@ static void collect_meter_history(struct mixer *mixer, uint64_t expirations)
         /* A late refresh can only date the accumulated peak to the oldest
          * interval it covers. Don't keep it beyond that interval's lifetime. */
         if (expirations <= PEAK_HISTORY_SLOTS)
-            input->peak_history[start] = SPA_MAX(input->meter.latest[LEFT], input->meter.latest[RIGHT]);
+            input->peak_history[start] = input->meter.latest;
     }
     mixer->meters.peak_history_slot = (start + elapsed) % PEAK_HISTORY_SLOTS;
     collect_peaks(&mixer->meters.output);
@@ -1930,13 +1934,13 @@ static void draw_meters(void *data, uint64_t expirations)
         unsigned level_width = METER_LEVEL_WIDTH + METER_HISTORY_WIDTH + 1;
         if (!layout.compact) {
             level_width += METER_SETTINGS_WIDTH;
-            layout.name_width = SPA_MIN(layout.name_width, columns - level_width);
+            layout.name_width = SPA_MIN(layout.name_width, columns - level_width - METER_MIN_BAR_WIDTH);
             level_width += layout.name_width;
         }
-        layout.bar_width = SPA_MIN((columns - level_width) / 2, 40U);
+        layout.bar_width = SPA_MIN(columns - level_width, 40U);
         fputs("\033[1mtuimix  /  ", out);
         meter_text(out, mixer->name, columns - 13, false);
-        fprintf(out, "\033[0m\nStereo dBFS / HPF 200 Hz %s%s\n\n",
+        fprintf(out, "\033[0m\nAvg dBFS / HPF 200 Hz %s%s\n\n",
                 controls & MIC_HIGH_PASS_ENABLED ? "on" : "off",
                 display->keyboard ? " [*]" : "");
     } else {
