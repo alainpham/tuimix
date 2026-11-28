@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=LiveMix
+Comment=Mix PipeWire audio in a terminal
+Exec=livemix
+Icon=audio-input-microphone
+Terminal=true
+Categories=AudioVideo;Audio;
