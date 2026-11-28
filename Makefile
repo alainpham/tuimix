@@ -1,12 +1,12 @@
 CC ?= cc
 PKG_CONFIG ?= pkg-config
 CFLAGS ?= -O2 -g
-PREFIX ?= $(HOME)/.local
+PREFIX ?= /usr/local
 BINDIR ?= $(PREFIX)/bin
-APPDIR ?= $(if $(XDG_DATA_HOME),$(XDG_DATA_HOME),$(HOME)/.local/share)/applications
+APPDIR ?= $(PREFIX)/share/applications
 INSTALL ?= install
 
-.PHONY: all install clean
+.PHONY: all install uninstall clean
 all: livemix
 
 livemix: livemix.c Makefile
@@ -20,6 +20,9 @@ install: livemix livemix.desktop
 	mkdir -p "$(DESTDIR)$(APPDIR)"
 	sed 's|^Exec=livemix$$|Exec="$(BINDIR)/livemix"|' livemix.desktop \
 		> "$(DESTDIR)$(APPDIR)/livemix.desktop"
+
+uninstall:
+	$(RM) -- "$(DESTDIR)$(BINDIR)/livemix" "$(DESTDIR)$(APPDIR)/livemix.desktop"
 
 clean:
 	$(RM) livemix

@@ -17,10 +17,17 @@ make
 ./livemix
 ```
 
-Run `make install` to build and install the executable at
-`~/.local/bin/livemix` and add **LiveMix** to your desktop app menu. Selecting
-it from the menu opens the TUI in a terminal. If `~/.local/bin` is on your
-`PATH`, you can also run it as `livemix`.
+For a system-wide install, build as your regular user and install as root.
+
+```sh
+make
+sudo make install
+```
+
+This installs the executable at `/usr/local/bin/livemix` and the launcher at
+`/usr/local/share/applications/livemix.desktop`. Select **LiveMix** from your
+desktop app menu to open the TUI in a terminal, or run `livemix` directly.
+Run `sudo make uninstall` to remove both installed files.
 
 This mixes `mic01-processed`, `mic02-processed`, and
 `from-desktop.monitor`. Select **to-caller** as the microphone in your calling
