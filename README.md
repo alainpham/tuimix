@@ -1,9 +1,9 @@
 # tuimix
 
 tuimix is a Linux command-line TUI audio mixer fully written in C. It mixes existing
-PipeWire sources like mics or desktop audio into a stereo virtual microphone to broadcast yourself with music and voice. It brings an opiniated
+PipeWire sources like mics or desktop audio into a stereo virtual microphone to broadcast yourself with music and voice. It brings an opiniated processing chain with ducking of desktop audio when mics are active, limiter of desktop audio to −16 dBFS, high pass filter to reduce hum of low quality mics.
 
-![TUI of tuimix](tuimix.png)
+![tuimix in action](tuimix-demo.gif)
 
 ## Build and run
 
